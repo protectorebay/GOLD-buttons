@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>PAXG Overlay</title>
+
+<style>
+html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    font-family: Arial, Helvetica, sans-serif;
+    overflow: hidden;
+}
+
+/* CONTAINER */
+.container {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* ROW */
+.row {
+    display: flex;
+    gap: 12px;
+}
+
+/* BOX BASE */
+.box {
+    background: #000;
+    border: 4px solid #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* LABEL BOX */
+.label-box {
+    width: 220px;
+    height: 120px;
+
+    font-size: 80px;
+    font-weight: 900;
+    color: #dcdcdc;
+}
+
+/* VALUE BOX */
+.value-box {
+    width: 420px;
+    height: 120px;
+
+    font-size: 90px;
+    font-weight: 900;
+}
+
+/* COLORS */
+.green { color: #40e100; }
+.red { color: #ff0000; }
+</style>
+</head>
+
+<body>
+
+<div class="container" id="container">
+</div>
+
+<script>
+const container = document.getElementById("container");
+
+const periods = [
+    {h: 6, label: "6H"},
+    {h: 12, label: "12H"},
+    {h: 24, label: "24H"},
+    {h: 48, label: "48H"},
+    {h: 72, label: "72H"},
+    {h: 168, label: "1W"},
+    {h: 720, label: "1M"},
+];
+
+// --- FETCH ---
+async function getCurrentPrice() {
+    const r = await fetch("https://api.binance.com/api/v3/ticker/price?symbol=PAXGUSDT");
+    const d = await r.json();
+    return parseFloat(d.price);
+}
+
+async function getPastPrice(h) {
+    const now = Date.now();
+    const past = now - h * 3600000;
+
+    const r = await fetch(`https://api.binance.com/api/v3/klines?symbol=PAXGUSDT&interval=1h&startTime=${past}&limit=1`);
+    const d = await r.json();
+    return parseFloat(d[0][1]);
+}
+
+// --- BUILD UI ---
+function createRow(label, value, positive) {
+    const row = document.createElement("div");
+    row.className = "row";
+
+    const labelBox = document.createElement("div");
+    labelBox.className = "box label-box";
+    labelBox.innerText = label;
+
+    const valueBox = document.createElement("div");
+    valueBox.className = "box value-box " + (positive ? "green" : "red");
+    valueBox.innerText = (positive ? "+" : "") + value.toFixed(2) + "%";
+
+    row.appendChild(labelBox);
+    row.appendChild(valueBox);
+
+    return row;
+}
+
+// --- UPDATE ---
+async function update() {
+    container.innerHTML = "";
+
+    const current = await getCurrentPrice();
+
+    for (let p of periods) {
+        const past = await getPastPrice(p.h);
+        const change = ((current - past) / past) * 100;
+        const positive = change >= 0;
+
+        const row = createRow(p.label, change, positive);
+        container.appendChild(row);
+    }
+}
+
+// refresh every 60s
+update();
+setInterval(update, 60000);
+</script>
+
+</body>
+</html>
